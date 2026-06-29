@@ -1,0 +1,1057 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <!-- ป้องกันการซูมบนมือถือ -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>ล่าคำสัมผัส</title>
+    
+    <!-- ฟอนต์ภาษาไทยน่ารักๆ จาก Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Mali:wght@400;600&family=Sriracha&display=swap" rel="stylesheet">
+    
+    <!-- html2canvas สำหรับจับภาพหน้าจอ -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+
+    <style>
+        /* =========================================
+           CSS RESET & BASE STYLES
+           ========================================= */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none; /* ห้ามคลุมดำข้อความ */
+            -webkit-user-select: none;
+        }
+
+        body {
+            font-family: 'Mali', cursive;
+            background: linear-gradient(135deg, #a1c4fd 0%, #c2e9fb 100%);
+            color: #333;
+            overflow: hidden; /* ป้องกันการเลื่อนหน้าจอ */
+            width: 100vw;
+            height: 100vh;
+            touch-action: none;
+        }
+
+        /* ปุ่มและ Input พื้นฐาน */
+        button {
+            font-family: 'Mali', cursive;
+            font-weight: 600;
+            padding: 12px 24px;
+            border: none;
+            border-radius: 30px;
+            cursor: pointer;
+            font-size: 1.2rem;
+            transition: transform 0.1s, box-shadow 0.1s;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        button:active {
+            transform: scale(0.95);
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .btn-primary { background-color: #ff9a9e; color: white; }
+        .btn-secondary { background-color: #fecfef; color: #333; }
+        .btn-success { background-color: #a8edea; color: #333; }
+        .btn-danger { background-color: #ff758c; color: white; }
+
+        input[type="text"], input[type="number"], select {
+            font-family: 'Mali', cursive;
+            padding: 10px;
+            border: 2px solid #ffd1ff;
+            border-radius: 15px;
+            font-size: 1rem;
+            width: 100%;
+            outline: none;
+            text-align: center;
+        }
+
+        /* =========================================
+           SCREENS (หน้าต่างๆ)
+           ========================================= */
+        .screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: none; /* ซ่อนไว้ก่อน */
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 10;
+        }
+        .screen.active {
+            display: flex;
+        }
+
+        /* Glassmorphism Panel */
+        .panel {
+            background: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(10px);
+            padding: 30px;
+            border-radius: 20px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.1);
+            text-align: center;
+            max-width: 90%;
+            width: 400px;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+
+        /* =========================================
+           HOME SCREEN
+           ========================================= */
+        #homeScreen h1 {
+            font-family: 'Sriracha', cursive;
+            font-size: 3rem;
+            color: #ff6b6b;
+            text-shadow: 2px 2px 0px #fff;
+            margin-bottom: 10px;
+        }
+        #homeScreen .school-info {
+            font-size: 1.1rem;
+            color: #555;
+            margin-bottom: 20px;
+        }
+        .input-group {
+            margin-bottom: 20px;
+            width: 100%;
+        }
+        .menu-buttons {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            width: 100%;
+        }
+
+        /* =========================================
+           GAME SCREEN
+           ========================================= */
+        #gameScreen {
+            background: linear-gradient(to bottom, #87CEEB 0%, #E0F6FF 100%);
+        }
+        
+        /* พื้นหลังเมฆ */
+        .cloud {
+            position: absolute;
+            background: white;
+            border-radius: 50px;
+            opacity: 0.7;
+            z-index: 0;
+        }
+        
+        /* ส่วนแสดงโจทย์ (z-index 50, ห้ามบังการคลิก) */
+        #currentWordBox {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(255, 255, 255, 0.9);
+            padding: 10px 40px;
+            border-radius: 30px;
+            font-size: 2.5rem;
+            font-weight: bold;
+            color: #ff4757;
+            border: 4px solid #ff9a9e;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+            z-index: 50;
+            pointer-events: none; /* สำคัญมาก: เพื่อให้แตะฟองที่ลอยผ่านได้ */
+        }
+
+        /* HUD: เวลา, คะแนน, คอมโบ (z-index 50) */
+        #hud {
+            position: absolute;
+            top: 15px;
+            width: 100%;
+            padding: 0 20px;
+            display: flex;
+            justify-content: space-between;
+            z-index: 50;
+            pointer-events: none;
+            font-size: 1.2rem;
+            font-weight: bold;
+        }
+        .hud-item {
+            background: rgba(255,255,255,0.7);
+            padding: 5px 15px;
+            border-radius: 20px;
+        }
+        #comboDisplay { color: #ff9f43; font-size: 1.5rem; transition: transform 0.2s;}
+        .combo-active { transform: scale(1.3); }
+
+        /* พื้นที่ลอยของฟองคำ (z-index 20) */
+        #bubbleArea {
+            position: fixed;
+            inset: 0;
+            z-index: 20;
+            touch-action: none;
+            /* ห้ามใส่ overflow: hidden ตามคำสั่ง */
+        }
+
+        /* ตัวฟองคำ */
+        .bubble {
+            position: absolute;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: 'Mali', cursive;
+            font-weight: bold;
+            font-size: 1.2rem;
+            color: #fff;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.5);
+            cursor: pointer;
+            box-shadow: inset -5px -5px 15px rgba(0,0,0,0.2), 0 5px 15px rgba(0,0,0,0.1);
+            /* ห้ามใช้ CSS transition/animation ในการลอยเด็ดขาด */
+        }
+
+        /* เอฟเฟกต์ฟองแตก */
+        @keyframes popAnim {
+            0% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.5); opacity: 0.5; }
+            100% { transform: scale(0); opacity: 0; }
+        }
+        .bubble.popping {
+            animation: popAnim 0.3s forwards;
+            pointer-events: none;
+        }
+
+        /* Countdown ก่อนเริ่ม */
+        #countdownOverlay {
+            position: absolute;
+            inset: 0;
+            background: rgba(0,0,0,0.3);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            pointer-events: none;
+        }
+        #countdownText {
+            font-size: 8rem;
+            color: white;
+            font-weight: bold;
+            text-shadow: 4px 4px 10px rgba(0,0,0,0.5);
+            animation: pulse 1s infinite;
+        }
+        @keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.2); } 100% { transform: scale(1); } }
+
+        /* เอฟเฟกต์จอแผ่นดินไหวตอนตอบผิด */
+        @keyframes shake {
+            0% { transform: translate(1px, 1px) rotate(0deg); }
+            10% { transform: translate(-1px, -2px) rotate(-1deg); }
+            20% { transform: translate(-3px, 0px) rotate(1deg); }
+            30% { transform: translate(3px, 2px) rotate(0deg); }
+            40% { transform: translate(1px, -1px) rotate(1deg); }
+            50% { transform: translate(-1px, 2px) rotate(-1deg); }
+            60% { transform: translate(-3px, 1px) rotate(0deg); }
+            70% { transform: translate(3px, 1px) rotate(-1deg); }
+            80% { transform: translate(-1px, -1px) rotate(1deg); }
+            90% { transform: translate(1px, 2px) rotate(0deg); }
+            100% { transform: translate(1px, -2px) rotate(-1deg); }
+        }
+        .shake-screen { animation: shake 0.5s; }
+
+        /* =========================================
+           SUMMARY SCREEN
+           ========================================= */
+        #summaryScreen .panel {
+            background: #fff9c4;
+            border: 4px solid #ffeb3b;
+        }
+        .stars { font-size: 2.5rem; color: #ffc107; margin: 10px 0; }
+        .stat-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin: 15px 0;
+            text-align: left;
+            background: rgba(255,255,255,0.6);
+            padding: 10px;
+            border-radius: 10px;
+        }
+        #summaryDate { font-size: 0.9rem; color: #666; margin-bottom: 10px; }
+
+        /* =========================================
+           LEADERBOARD & SETTINGS
+           ========================================= */
+        .list-container {
+            max-height: 300px;
+            overflow-y: auto;
+            margin-bottom: 20px;
+            text-align: left;
+        }
+        .rank-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px;
+            border-bottom: 1px solid #ddd;
+            background: #fff;
+            border-radius: 8px;
+            margin-bottom: 5px;
+        }
+        .rank-item:nth-child(1) { background: #ffd700; font-weight: bold; } /* ทอง */
+        .rank-item:nth-child(2) { background: #e3e4e5; font-weight: bold; } /* เงิน */
+        .rank-item:nth-child(3) { background: #cd7f32; font-weight: bold; color: white;} /* ทองแดง */
+
+        .setting-group { margin-bottom: 15px; text-align: left; }
+        .setting-group label { display: block; font-weight: bold; margin-bottom: 5px; }
+        .word-pair-row {
+            background: #f1f2f6;
+            padding: 10px;
+            border-radius: 8px;
+            margin-bottom: 10px;
+            position: relative;
+        }
+        .word-pair-row input { margin-bottom: 5px; }
+        .btn-del-word {
+            position: absolute;
+            top: 5px; right: 5px;
+            background: #ff4757; color: white;
+            border: none; border-radius: 50%;
+            width: 25px; height: 25px;
+            cursor: pointer; font-size: 0.8rem;
+        }
+        
+    </style>
+</head>
+<body>
+
+    <!-- =========================================
+         1. HOME SCREEN
+         ========================================= -->
+    <div id="homeScreen" class="screen active">
+        <div class="panel">
+            <h1 id="titleDisplay">🎤 ล่าคำสัมผัส</h1>
+            <div class="school-info">
+                โดย <span id="teacherDisplay">คุณครูชาลิสา</span><br>
+                <span id="schoolDisplay">โรงเรียนพิมายดำรงวิทยาคม</span>
+            </div>
+            
+            <div class="input-group">
+                <input type="text" id="playerNameInput" placeholder="พิมพ์ชื่อนักเรียนที่นี่..." autocomplete="off">
+            </div>
+
+            <div class="menu-buttons">
+                <button class="btn-primary" onclick="prepGame()">▶️ เริ่มเล่นเกม</button>
+                <button class="btn-success" onclick="showScreen('leaderboardScreen'); renderLeaderboard();">🏆 ตารางคะแนน</button>
+                <button class="btn-secondary" onclick="openSettings()">⚙️ ตั้งค่า (สำหรับครู)</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================
+         2. GAME SCREEN
+         ========================================= -->
+    <div id="gameScreen" class="screen">
+        <!-- เมฆประดับพื้นหลัง -->
+        <div class="cloud" style="width: 100px; height: 40px; top: 10%; left: 10%;"></div>
+        <div class="cloud" style="width: 150px; height: 60px; top: 30%; right: 5%;"></div>
+        <div class="cloud" style="width: 80px; height: 30px; top: 60%; left: 20%;"></div>
+
+        <!-- HUD (แสดงข้อมูล) -->
+        <div id="hud">
+            <div class="hud-item">⏱️ <span id="timeDisplay">60</span>s</div>
+            <div id="comboDisplay" class="hud-item" style="opacity: 0;">🔥 Combo x<span id="comboCount">0</span></div>
+            <div class="hud-item">⭐ <span id="scoreDisplay">0</span></div>
+        </div>
+
+        <!-- คำโจทย์ปัจจุบัน -->
+        <div id="currentWordBox">คำโจทย์</div>
+
+        <!-- พื้นที่ลอยฟองคำ -->
+        <div id="bubbleArea"></div>
+
+        <!-- นับถอยหลังก่อนเริ่ม -->
+        <div id="countdownOverlay">
+            <div id="countdownText">3</div>
+        </div>
+    </div>
+
+    <!-- =========================================
+         3. SUMMARY SCREEN
+         ========================================= -->
+    <div id="summaryScreen" class="screen">
+        <div class="panel" id="summaryPanel">
+            <h2 id="sumTitle">สรุปผลงาน!</h2>
+            <div id="summaryDate"></div>
+            <div class="stars" id="sumStars">⭐⭐⭐</div>
+            <h3 style="color: #ff4757; font-size: 2rem;">คะแนน: <span id="sumScore">0</span></h3>
+            
+            <div class="stat-grid">
+                <div>👤 ชื่อ: <strong id="sumName">-</strong></div>
+                <div>🔥 คอมโบสูงสุด: <strong id="sumCombo">0</strong></div>
+                <div style="color: green;">✅ ตอบถูก: <strong id="sumCorrect">0</strong></div>
+                <div style="color: red;">❌ ตอบผิด: <strong id="sumWrong">0</strong></div>
+            </div>
+
+            <div style="font-size: 0.9rem; color: #888; margin-top: 10px;">
+                <span id="sumTeacher"></span> • <span id="sumSchool"></span>
+            </div>
+
+            <div class="menu-buttons" style="margin-top: 20px;">
+                <button class="btn-success" onclick="saveScreenshot()">📸 บันทึกเป็นรูปภาพ</button>
+                <button class="btn-primary" onclick="showScreen('homeScreen')">🏠 กลับหน้าแรก</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================
+         4. LEADERBOARD SCREEN
+         ========================================= -->
+    <div id="leaderboardScreen" class="screen">
+        <div class="panel">
+            <h2>🏆 ตารางคะแนนคนเก่ง</h2>
+            <div class="list-container" id="leaderboardList">
+                <!-- รายชื่อจะถูกสร้างด้วย JS -->
+            </div>
+            <button class="btn-danger" onclick="clearLeaderboard()" style="font-size: 0.9rem; padding: 5px 10px; margin-bottom: 10px;">🗑️ ล้างข้อมูล</button>
+            <br>
+            <button class="btn-secondary" onclick="showScreen('homeScreen')">🏠 กลับหน้าแรก</button>
+        </div>
+    </div>
+
+    <!-- =========================================
+         5. SETTINGS SCREEN
+         ========================================= -->
+    <div id="settingsScreen" class="screen">
+        <div class="panel" style="text-align: left; max-width: 500px; width: 95%;">
+            <h2 style="text-align: center; margin-bottom: 15px;">⚙️ ตั้งค่าระบบ</h2>
+            
+            <!-- ตั้งค่าทั่วไป -->
+            <div class="setting-group">
+                <label>ชื่อเกม:</label>
+                <input type="text" id="setGameName">
+            </div>
+            <div class="setting-group">
+                <label>ชื่อคุณครู:</label>
+                <input type="text" id="setTeacherName">
+            </div>
+            <div class="setting-group">
+                <label>ชื่อโรงเรียน:</label>
+                <input type="text" id="setSchoolName">
+            </div>
+            
+            <div style="display: flex; gap: 10px;">
+                <div class="setting-group" style="flex: 1;">
+                    <label>เวลาเล่น (วินาที):</label>
+                    <input type="number" id="setTimeLimit" min="10" max="300">
+                </div>
+                <div class="setting-group" style="flex: 1;">
+                    <label>จำนวนฟองสูงสุด:</label>
+                    <input type="number" id="setMaxBubbles" min="3" max="15">
+                </div>
+            </div>
+
+            <div class="setting-group">
+                <label>ระดับความยาก (ความเร็ว & สัดส่วนคำลวง):</label>
+                <select id="setDifficulty">
+                    <option value="easy">ง่าย (ช้า, คำลวงน้อย)</option>
+                    <option value="normal">ปานกลาง (ปกติ)</option>
+                    <option value="hard">ยาก (เร็ว, คำลวงเยอะ)</option>
+                </select>
+            </div>
+
+            <div class="setting-group">
+                <label><input type="checkbox" id="setSound" style="width: auto;"> เปิดเสียงประกอบ</label>
+            </div>
+
+            <hr style="margin: 15px 0;">
+
+            <!-- ตั้งค่าคำโจทย์ -->
+            <h3 style="margin-bottom: 10px;">📚 จัดการคำโจทย์</h3>
+            <div id="wordListEditor" class="list-container" style="max-height: 250px;">
+                <!-- ช่องแก้ไขคำจะถูกสร้างด้วย JS -->
+            </div>
+            <button class="btn-success" onclick="addWordRow()" style="width: 100%; margin-bottom: 15px;">➕ เพิ่มคู่คำใหม่</button>
+
+            <div style="display: flex; gap: 10px;">
+                <button class="btn-primary" style="flex: 1;" onclick="saveSettings()">💾 บันทึกการตั้งค่า</button>
+                <button class="btn-secondary" style="flex: 1;" onclick="showScreen('homeScreen'); loadSettingsToUI();">❌ ยกเลิก</button>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- =========================================
+         JAVASCRIPT
+         ========================================= -->
+    <script>
+        /* =========================================
+           DATA & STATE
+           ========================================= */
+        
+        // ข้อมูลตั้งต้น
+        const defaultSettings = {
+            gameName: "🎤 ล่าคำสัมผัส",
+            teacherName: "ชาลิสา",
+            schoolName: "โรงเรียนพิมายดำรงวิทยาคม",
+            timeLimit: 60,
+            maxBubbles: 8,
+            difficulty: "normal", // easy, normal, hard
+            soundEnabled: true
+        };
+
+        // ชุดคำตั้งต้น (รากคำ, คำคล้องจอง, คำลวง)
+        const defaultWords = [
+            { root: "นา", correct: ["ตา", "ปลา", "มา", "ฟ้า", "ขา", "ยา"], wrong: ["รถ", "ดิน", "หมู", "ใจ", "วิ่ง", "นก"] },
+            { root: "ใจ", correct: ["ไป", "ไม้", "ใหม่", "ไหน", "ให้", "ใกล้"], wrong: ["ดาว", "มือ", "กิน", "ตก", "จาน", "นอน"] },
+            { root: "ดาว", correct: ["ขาว", "หนาว", "ยาว", "ก้าว", "ข้าว", "สาว"], wrong: ["เดือน", "ฟ้า", "ลม", "ดิน", "น้ำ", "ไฟ"] },
+            { root: "มือ", correct: ["คือ", "ลือ", "ถือ", "ดื้อ", "ซื้อ", "มื้อ"], wrong: ["เท้า", "ตา", "หู", "ปาก", "จมูก", "ผม"] },
+            { root: "เดิน", correct: ["เนิน", "เทิน", "เชิญ", "เมิน", "เขิน", "เกิน"], wrong: ["วิ่ง", "นั่ง", "ยืน", "นอน", "กระโดด", "คลาน"] },
+            { root: "ดิน", correct: ["หิน", "ถิ่น", "กิน", "บิน", "ยิน", "ชิน"], wrong: ["ฟ้า", "ลม", "ไฟ", "ไม้", "ใบ", "ราก"] }
+        ];
+
+        // ตัวแปรระบบ
+        let settings = {};
+        let wordsDB = [];
+        let leaderboard = [];
+
+        // ตัวแปรสถานะเกม
+        let gameState = {
+            playerName: "",
+            score: 0,
+            combo: 0,
+            maxCombo: 0,
+            correctCount: 0,
+            wrongCount: 0,
+            timeLeft: 0,
+            currentWordObj: null,
+            isRunning: false
+        };
+
+        // ตัวแปรควบคุมลูปและการสร้างฟอง
+        let bubbles = [];
+        let animationFrameId;
+        let gameTimerId;
+        let spawnerId;
+        
+        // เสียง
+        let audioCtx;
+
+        /* =========================================
+           INITIALIZATION
+           ========================================= */
+        function init() {
+            // โหลดข้อมูลจาก LocalStorage (ใช้ JSON.parse(JSON.stringify) เลี่ยงปัญหา structuredClone)
+            const savedSettings = localStorage.getItem('ryhmeGameSettings');
+            settings = savedSettings ? JSON.parse(savedSettings) : JSON.parse(JSON.stringify(defaultSettings));
+
+            const savedWords = localStorage.getItem('ryhmeGameWords');
+            wordsDB = savedWords ? JSON.parse(savedWords) : JSON.parse(JSON.stringify(defaultWords));
+
+            const savedLB = localStorage.getItem('ryhmeGameLeaderboard');
+            leaderboard = savedLB ? JSON.parse(savedLB) : [];
+
+            updateUIFromSettings();
+            
+            // ปลดล็อคเสียงเมื่อผู้ใช้แตะหน้าจอครั้งแรก
+            document.body.addEventListener('pointerdown', initAudio, { once: true });
+        }
+
+        function updateUIFromSettings() {
+            document.getElementById('titleDisplay').innerText = settings.gameName || "🎤 ล่าคำสัมผัส";
+            document.getElementById('teacherDisplay').innerText = "คุณครู" + (settings.teacherName || "ชาลิสา");
+            document.getElementById('schoolDisplay').innerText = settings.schoolName || "โรงเรียน";
+        }
+
+        // ระบบสลับหน้าจอ
+        function showScreen(screenId) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.getElementById(screenId).classList.add('active');
+        }
+
+        /* =========================================
+           AUDIO SYSTEM (Web Audio API)
+           ========================================= */
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+            }
+        }
+
+        function playSound(type) {
+            if (!settings.soundEnabled || !audioCtx) return;
+            
+            const osc = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+            
+            osc.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+            
+            if (type === 'correct') {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(600, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(1200, audioCtx.currentTime + 0.1);
+                gainNode.gain.setValueAtTime(0.5, audioCtx.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.1);
+            } else if (type === 'wrong') {
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(200, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(100, audioCtx.currentTime + 0.2);
+                gainNode.gain.setValueAtTime(0.5, audioCtx.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.2);
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.2);
+            } else if (type === 'pop') {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(800, audioCtx.currentTime);
+                gainNode.gain.setValueAtTime(0.2, audioCtx.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.05);
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.05);
+            }
+        }
+
+        /* =========================================
+           CORE GAME MECHANICS (BUBBLES) - CRITICAL
+           ========================================= */
+        
+        // เริ่มลูปอัพเดตเฟรม (ขยับฟอง)
+        function moveBubbles() {
+            if (!gameState.isRunning) return;
+
+            for (let i = bubbles.length - 1; i >= 0; i--) {
+                let b = bubbles[i];
+                // 1. ขยับตำแหน่ง y ขึ้นไปตาม speed (ห้ามใช้ CSS animation)
+                b.y -= b.speed;
+                b.el.style.top = b.y + 'px';
+
+                // 2. ลบเมื่อพ้นขอบบนเท่านั้น (-size)
+                if (b.y < -b.size) {
+                    b.el.remove();
+                    bubbles.splice(i, 1);
+                }
+            }
+
+            // วนลูปเฟรมถัดไป
+            animationFrameId = requestAnimationFrame(moveBubbles);
+        }
+
+        function spawnBubble() {
+            if (!gameState.isRunning || !gameState.currentWordObj) return;
+            if (bubbles.length >= settings.maxBubbles) return;
+
+            const area = document.getElementById('bubbleArea');
+            const size = Math.random() * 30 + 70; // 70 - 100px
+            
+            // คำนวณความเร็วตามระดับความยาก (px ต่อเฟรม)
+            let baseSpeed = (window.innerHeight / 600) * 0.8; // ปรับตามความสูงจอ
+            if (settings.difficulty === 'easy') baseSpeed *= 0.7;
+            if (settings.difficulty === 'hard') baseSpeed *= 1.5;
+            const speed = baseSpeed + (Math.random() * 0.5); // สุ่มเหลื่อมกันเล็กน้อย
+
+            // โอกาสได้คำถูก/ผิด ตามความยาก
+            let isCorrect = true;
+            let rand = Math.random();
+            if (settings.difficulty === 'easy' && rand > 0.6) isCorrect = false;
+            else if (settings.difficulty === 'normal' && rand > 0.4) isCorrect = false;
+            else if (settings.difficulty === 'hard' && rand > 0.3) isCorrect = false;
+
+            // สุ่มคำจาก Array
+            const sourceArr = isCorrect ? gameState.currentWordObj.correct : gameState.currentWordObj.wrong;
+            // กันเหนียวกรณีไม่มีคำ
+            if (!sourceArr || sourceArr.length === 0) return;
+            const word = sourceArr[Math.floor(Math.random() * sourceArr.length)];
+
+            // สร้าง Element
+            const el = document.createElement('div');
+            el.className = 'bubble';
+            el.innerText = word;
+            el.style.width = size + 'px';
+            el.style.height = size + 'px';
+            
+            // สุ่มสีพื้นหลังฟอง
+            const hue = Math.floor(Math.random() * 360);
+            el.style.background = `radial-gradient(circle at 30% 30%, hsl(${hue}, 80%, 70%), hsl(${hue}, 80%, 50%))`;
+
+            // กำหนดตำแหน่งเริ่ม (ใต้จอ)
+            const startX = Math.random() * (window.innerWidth - size);
+            const startY = window.innerHeight + size;
+            el.style.left = startX + 'px';
+            el.style.top = startY + 'px';
+
+            // จัดการอีเวนต์แตะฟอง (ใช้ pointerdown, ห้ามใช้ onclick)
+            el.addEventListener('pointerdown', function(e) {
+                e.preventDefault(); // ป้องกันพฤติกรรมแปลกๆ บนมือถือ
+                handleBubbleClick(this, isCorrect);
+            }, { passive: false });
+
+            area.appendChild(el);
+
+            // เก็บเข้า Array
+            bubbles.push({
+                el: el,
+                y: startY,
+                size: size,
+                speed: speed,
+                isCorrect: isCorrect
+            });
+        }
+
+        /* =========================================
+           GAME LOGIC
+           ========================================= */
+        function prepGame() {
+            const nameInput = document.getElementById('playerNameInput').value.trim();
+            if (!nameInput) {
+                alert('กรุณาพิมพ์ชื่อนักเรียนก่อนเริ่มเกมนะคะ ^^');
+                return;
+            }
+            if (wordsDB.length === 0) {
+                alert('คุณครูยังไม่ได้ตั้งโจทย์คำศัพท์ค่ะ กรุณาไปที่ตั้งค่า');
+                return;
+            }
+
+            gameState.playerName = nameInput;
+            showScreen('gameScreen');
+            
+            // ล้างจอ
+            document.getElementById('bubbleArea').innerHTML = '';
+            bubbles = [];
+            
+            // โชว์นับถอยหลัง
+            const overlay = document.getElementById('countdownOverlay');
+            const cdText = document.getElementById('countdownText');
+            overlay.style.display = 'flex';
+            
+            let count = 3;
+            cdText.innerText = count;
+            playSound('pop');
+
+            let cdInterval = setInterval(() => {
+                count--;
+                if (count > 0) {
+                    cdText.innerText = count;
+                    playSound('pop');
+                } else {
+                    clearInterval(cdInterval);
+                    overlay.style.display = 'none';
+                    startGame();
+                }
+            }, 1000);
+        }
+
+        function startGame() {
+            gameState.score = 0;
+            gameState.combo = 0;
+            gameState.maxCombo = 0;
+            gameState.correctCount = 0;
+            gameState.wrongCount = 0;
+            gameState.timeLeft = parseInt(settings.timeLimit);
+            gameState.isRunning = true;
+
+            updateHUD();
+            pickNextWord();
+
+            // เริ่ม loop ควบคุมฟอง
+            animationFrameId = requestAnimationFrame(moveBubbles);
+
+            // เริ่ม timer
+            gameTimerId = setInterval(() => {
+                gameState.timeLeft--;
+                updateHUD();
+                if (gameState.timeLeft <= 0) {
+                    endGame();
+                } else if (gameState.timeLeft % 10 === 0) {
+                    // เปลี่ยนคำโจทย์ทุกๆ 10 วินาที
+                    pickNextWord();
+                }
+            }, 1000);
+
+            // เริ่ม spawner เติมฟองเรื่อยๆ
+            spawnerId = setInterval(() => {
+                spawnBubble();
+            }, 800);
+        }
+
+        function pickNextWord() {
+            // สุ่มโจทย์ใหม่
+            const randIndex = Math.floor(Math.random() * wordsDB.length);
+            gameState.currentWordObj = wordsDB[randIndex];
+            document.getElementById('currentWordBox').innerText = gameState.currentWordObj.root;
+
+            // เอฟเฟกต์เด้ง
+            const box = document.getElementById('currentWordBox');
+            box.style.transform = 'translateX(-50%) scale(1.2)';
+            setTimeout(() => box.style.transform = 'translateX(-50%) scale(1)', 200);
+
+            // เคลียร์ฟองเก่าบางส่วน หรือทั้งหมด แล้วเกิดใหม่ทันที 2 ลูก เพื่อไม่ให้จอว่าง
+            document.getElementById('bubbleArea').innerHTML = '';
+            bubbles = [];
+            spawnBubble();
+            setTimeout(spawnBubble, 300);
+        }
+
+        function handleBubbleClick(element, isCorrect) {
+            if (!gameState.isRunning || element.classList.contains('popping')) return;
+
+            // ใส่คลาสแตก (ให้ CSS จัดการเอฟเฟกต์เฟดหาย)
+            element.classList.add('popping');
+            
+            // นำออกจาก array เพื่อไม่ให้ loop ขยับต่อ
+            const index = bubbles.findIndex(b => b.el === element);
+            if (index > -1) bubbles.splice(index, 1);
+
+            // ลบจาก DOM หลังอนิเมชันจบ
+            setTimeout(() => element.remove(), 300);
+
+            if (isCorrect) {
+                // ตอบถูก
+                playSound('correct');
+                gameState.combo++;
+                if (gameState.combo > gameState.maxCombo) gameState.maxCombo = gameState.combo;
+                gameState.correctCount++;
+                
+                // คำนวณคะแนน (+10, และโบนัสคอมโบ)
+                let points = 10 + (Math.floor(gameState.combo / 5) * 5);
+                gameState.score += points;
+
+                // เอฟเฟกต์คอมโบ
+                const comboEl = document.getElementById('comboDisplay');
+                comboEl.style.opacity = gameState.combo >= 2 ? '1' : '0';
+                comboEl.classList.add('combo-active');
+                setTimeout(() => comboEl.classList.remove('combo-active'), 200);
+
+            } else {
+                // ตอบผิด
+                playSound('wrong');
+                gameState.combo = 0;
+                gameState.wrongCount++;
+                gameState.score = Math.max(0, gameState.score - 5); // หัก 5 คะแนน
+                document.getElementById('comboDisplay').style.opacity = '0';
+
+                // สั่นจอ
+                document.body.classList.add('shake-screen');
+                setTimeout(() => document.body.classList.remove('shake-screen'), 500);
+            }
+
+            updateHUD();
+            // เกิดฟองใหม่แทนที่ทันที
+            setTimeout(spawnBubble, 200);
+        }
+
+        function updateHUD() {
+            document.getElementById('timeDisplay').innerText = gameState.timeLeft;
+            document.getElementById('scoreDisplay').innerText = gameState.score;
+            document.getElementById('comboCount').innerText = gameState.combo;
+        }
+
+        function endGame() {
+            gameState.isRunning = false;
+            cancelAnimationFrame(animationFrameId);
+            clearInterval(gameTimerId);
+            clearInterval(spawnerId);
+
+            // บันทึกคะแนน
+            leaderboard.push({
+                name: gameState.playerName,
+                score: gameState.score,
+                combo: gameState.maxCombo,
+                time: new Date().getTime() // ใช้เรียงลำดับกรณีคะแนนเท่ากัน
+            });
+            // เรียง: คะแนนมาก่อน -> คอมโบมาก่อน -> เวลาที่เล่น (เล่นก่อนได้เปรียบ)
+            leaderboard.sort((a, b) => b.score - a.score || b.combo - a.combo || a.time - b.time);
+            // เก็บแค่ 100 อันดับ
+            if (leaderboard.length > 100) leaderboard = leaderboard.slice(0, 100);
+            
+            localStorage.setItem('ryhmeGameLeaderboard', JSON.stringify(leaderboard));
+
+            renderSummary();
+            showScreen('summaryScreen');
+        }
+
+        /* =========================================
+           SUMMARY & SCREENSHOT
+           ========================================= */
+        function renderSummary() {
+            document.getElementById('sumName').innerText = gameState.playerName;
+            document.getElementById('sumScore').innerText = gameState.score;
+            document.getElementById('sumCombo').innerText = gameState.maxCombo;
+            document.getElementById('sumCorrect').innerText = gameState.correctCount;
+            document.getElementById('sumWrong').innerText = gameState.wrongCount;
+            document.getElementById('sumTeacher').innerText = "ครู" + settings.teacherName;
+            document.getElementById('sumSchool').innerText = settings.schoolName;
+
+            // วันที่ภาษาไทย
+            const date = new Date();
+            const thaiMonths = ["ม.ค.","ก.พ.","มี.ค.","เม.ย.","พ.ค.","มิ.ย.","ก.ค.","ส.ค.","ก.ย.","ต.ค.","พ.ย.","ธ.ค."];
+            const thaiDateStr = `${date.getDate()} ${thaiMonths[date.getMonth()]} ${date.getFullYear() + 543}`;
+            document.getElementById('summaryDate').innerText = thaiDateStr;
+
+            // คำนวณดาว (อิงจากคะแนน)
+            const maxPossible = (settings.timeLimit / 2) * 10; // เดาๆ ว่า 2 วิ กดได้ 1 อัน
+            const ratio = gameState.score / maxPossible;
+            let stars = "⭐";
+            let title = "พยายามเข้านะ!";
+            if (ratio > 0.4) { stars = "⭐⭐"; title = "เก่งมาก!"; }
+            if (ratio > 0.8 || gameState.score > 300) { stars = "⭐⭐⭐"; title = "อัจฉริยะยอดเยี่ยม!"; }
+            
+            document.getElementById('sumStars').innerText = stars;
+            document.getElementById('sumTitle').innerText = title;
+        }
+
+        function saveScreenshot() {
+            const panel = document.getElementById('summaryPanel');
+            if (typeof html2canvas === 'undefined') {
+                alert("ไม่สามารถโหลดไลบรารีสร้างรูปภาพได้ กรุณาตรวจสอบอินเทอร์เน็ตค่ะ");
+                return;
+            }
+            
+            // ซ่อนปุ่มก่อนถ่ายรูป
+            const btns = panel.querySelector('.menu-buttons');
+            btns.style.display = 'none';
+
+            html2canvas(panel, { backgroundColor: null, scale: 2 }).then(canvas => {
+                btns.style.display = 'flex'; // คืนค่าปุ่ม
+                const link = document.createElement('a');
+                link.download = `ผลงาน_${gameState.playerName}_ล่าคำสัมผัส.png`;
+                link.href = canvas.toDataURL('image/png');
+                link.click();
+            }).catch(err => {
+                btns.style.display = 'flex';
+                alert("เกิดข้อผิดพลาดในการสร้างรูปภาพค่ะ");
+            });
+        }
+
+        /* =========================================
+           LEADERBOARD
+           ========================================= */
+        function renderLeaderboard() {
+            const listObj = document.getElementById('leaderboardList');
+            listObj.innerHTML = '';
+            
+            if (leaderboard.length === 0) {
+                listObj.innerHTML = '<p style="text-align:center; color:#888;">ยังไม่มีข้อมูลคะแนน เล่นเป็นคนแรกเลย!</p>';
+                return;
+            }
+
+            leaderboard.forEach((entry, index) => {
+                const div = document.createElement('div');
+                div.className = 'rank-item';
+                
+                let rankStr = `${index + 1}.`;
+                if(index === 0) rankStr = '🥇 1.';
+                if(index === 1) rankStr = '🥈 2.';
+                if(index === 2) rankStr = '🥉 3.';
+
+                div.innerHTML = `
+                    <span>${rankStr} ${entry.name}</span>
+                    <span>⭐ ${entry.score} (Combo ${entry.combo})</span>
+                `;
+                listObj.appendChild(div);
+            });
+        }
+
+        function clearLeaderboard() {
+            if(confirm("แน่ใจหรือไม่ว่าจะล้างข้อมูลคะแนนทั้งหมด?")) {
+                leaderboard = [];
+                localStorage.removeItem('ryhmeGameLeaderboard');
+                renderLeaderboard();
+            }
+        }
+
+        /* =========================================
+           SETTINGS (TEACHER MODE)
+           ========================================= */
+        function openSettings() {
+            loadSettingsToUI();
+            showScreen('settingsScreen');
+        }
+
+        function loadSettingsToUI() {
+            document.getElementById('setGameName').value = settings.gameName;
+            document.getElementById('setTeacherName').value = settings.teacherName;
+            document.getElementById('setSchoolName').value = settings.schoolName;
+            document.getElementById('setTimeLimit').value = settings.timeLimit;
+            document.getElementById('setMaxBubbles').value = settings.maxBubbles;
+            document.getElementById('setDifficulty').value = settings.difficulty;
+            document.getElementById('setSound').checked = settings.soundEnabled;
+
+            renderWordEditor();
+        }
+
+        function renderWordEditor() {
+            const editor = document.getElementById('wordListEditor');
+            editor.innerHTML = '';
+            wordsDB.forEach((item, index) => {
+                const div = document.createElement('div');
+                div.className = 'word-pair-row';
+                div.innerHTML = `
+                    <button class="btn-del-word" onclick="removeWordRow(${index})">X</button>
+                    <input type="text" placeholder="คำโจทย์ (เช่น นา)" value="${item.root}" id="word_root_${index}" style="font-weight:bold; color:#ff4757;">
+                    <input type="text" placeholder="คำคล้องจอง คั่นด้วยคอมมา (เช่น ตา,ปลา)" value="${item.correct.join(',')}" id="word_correct_${index}">
+                    <input type="text" placeholder="คำลวง คั่นด้วยคอมมา (เช่น รถ,หมู)" value="${item.wrong.join(',')}" id="word_wrong_${index}">
+                `;
+                editor.appendChild(div);
+            });
+        }
+
+        function addWordRow() {
+            wordsDB.push({ root: "", correct: [], wrong: [] });
+            renderWordEditor();
+            // เลื่อนลงล่างสุด
+            const editor = document.getElementById('wordListEditor');
+            editor.scrollTop = editor.scrollHeight;
+        }
+
+        function removeWordRow(index) {
+            if (wordsDB.length <= 1) {
+                alert("ต้องมีคำโจทย์อย่างน้อย 1 ชุดค่ะ");
+                return;
+            }
+            wordsDB.splice(index, 1);
+            renderWordEditor();
+        }
+
+        function saveSettings() {
+            // ดึงค่าทั่วไป
+            settings.gameName = document.getElementById('setGameName').value.trim() || "🎤 ล่าคำสัมผัส";
+            settings.teacherName = document.getElementById('setTeacherName').value.trim() || "ชาลิสา";
+            settings.schoolName = document.getElementById('setSchoolName').value.trim();
+            settings.timeLimit = parseInt(document.getElementById('setTimeLimit').value) || 60;
+            settings.maxBubbles = parseInt(document.getElementById('setMaxBubbles').value) || 8;
+            settings.difficulty = document.getElementById('setDifficulty').value;
+            settings.soundEnabled = document.getElementById('setSound').checked;
+
+            // ดึงค่าคำศัพท์
+            let newWords = [];
+            let isValid = true;
+            for (let i = 0; i < wordsDB.length; i++) {
+                const r = document.getElementById(`word_root_${i}`).value.trim();
+                const c = document.getElementById(`word_correct_${i}`).value.split(',').map(s=>s.trim()).filter(s=>s);
+                const w = document.getElementById(`word_wrong_${i}`).value.split(',').map(s=>s.trim()).filter(s=>s);
+                
+                if (!r || c.length === 0 || w.length === 0) {
+                    isValid = false;
+                    break;
+                }
+                newWords.push({ root: r, correct: c, wrong: w });
+            }
+
+            if (!isValid) {
+                alert("กรุณากรอกข้อมูลคำศัพท์ให้ครบทุกช่อง (ต้องมีโจทย์, คำที่ถูกอย่างน้อย 1, คำผิดอย่างน้อย 1)");
+                return;
+            }
+
+            wordsDB = newWords;
+
+            // Save to localStorage
+            localStorage.setItem('ryhmeGameSettings', JSON.stringify(settings));
+            localStorage.setItem('ryhmeGameWords', JSON.stringify(wordsDB));
+
+            updateUIFromSettings();
+            showScreen('homeScreen');
+            alert("บันทึกการตั้งค่าเรียบร้อยแล้วค่ะ!");
+        }
+
+        // เริ่มต้นระบบเมื่อโหลดหน้าเสร็จ
+        window.onload = init;
+
+    </script>
+</body>
+</html>
